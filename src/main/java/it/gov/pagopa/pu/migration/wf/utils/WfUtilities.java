@@ -24,7 +24,7 @@ public class WfUtilities {
   public static String getWorkflowExceptionMessage(Exception e){
     if(e instanceof ActivityFailure activityFailure){
       if(activityFailure.getCause() instanceof ApplicationFailure applicationFailure) {
-        return applicationFailure.getOriginalMessage();
+        return org.apache.commons.lang3.StringUtils.firstNonBlank(applicationFailure.getOriginalMessage(), applicationFailure.getType());
       }
       return activityFailure.getMessage();
     }
