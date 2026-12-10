@@ -56,7 +56,7 @@ public class NotRetryableActivityExceptionHandlerAspect {
         try {
             ActivityInfo info = Activity.getExecutionContext().getInfo();
             String attempt = info.getAttempt() > 1? "][ATTEMPT=" + info.getAttempt() : "";
-            return info.getWorkflowId() + "][" + jp.getTarget().getClass().getSimpleName() + "][" + info.getActivityType() + "][" + info.getRunId() + "][" + info.getActivityTaskQueue() + attempt;
+            return info.getWorkflowId() + "][" + jp.getTarget().getClass().getSimpleName() + "][" + info.getActivityType() + "][" + info.getWorkflowRunId() + "][" + info.getActivityTaskQueue() + attempt;
         } catch (Exception e){
             return "UNKNOWN][" + jp.getTarget().getClass().getSimpleName() + "][" + jp.getSignature().getName();
         }
