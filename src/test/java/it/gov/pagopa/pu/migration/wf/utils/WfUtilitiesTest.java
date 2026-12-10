@@ -73,4 +73,16 @@ class WfUtilitiesTest {
     // Then
     Assertions.assertEquals("DUMMY", result);
   }
+
+  @Test
+  void givenActivityExceptionHavingApplicationFailureWithNoMessageWhenGetWorkflowExceptionMessageThenReturnItsType(){
+    // Given
+    RuntimeException exception = new ActivityFailure("X", 0, 0, "", "", null, "", ApplicationFailure.newFailure("","TYPE"));
+
+    // When
+    String result = WfUtilities.getWorkflowExceptionMessage(exception);
+
+    // Then
+    Assertions.assertEquals("TYPE", result);
+  }
 }
