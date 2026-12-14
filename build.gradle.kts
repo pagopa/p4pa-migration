@@ -6,14 +6,14 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
   java
-  id("org.springframework.boot") version "4.1.2"
+  id("org.springframework.boot") version "4.2.0"
   id("io.spring.dependency-management") version "1.1.7"
   jacoco
-  id("org.sonarqube") version "7.5.0.8588"
-  id("org.openapi.generator") version "7.27.0"
+  id("org.sonarqube") version "7.6.0.18749"
+  id("org.openapi.generator") version "7.28.0"
   id("org.ajoberstar.grgit") version "5.3.3"
-  id("com.gorylenko.gradle-git-properties") version "4.0.1"
-  id("com.github.jk1.dependency-license-report") version "3.1.5"
+  id("com.gorylenko.gradle-git-properties") version "4.0.2"
+  id("com.github.jk1.dependency-license-report") version "3.1.6"
 }
 
 group = "it.gov.pagopa.payhub"
@@ -57,25 +57,25 @@ repositories {
   mavenCentral()
 }
 
-val springDocOpenApiVersion = "3.2.0"
+val springDocOpenApiVersion = "3.3.0"
 val openApiToolsVersion = "0.2.13"
-val micrometerOtelBridgeVersion = "1.7.2"
-val micrometerPrometheusVersion = "1.17.2"
-val httpClientVersion = "5.6.5"
-val httpCoreVersion = "5.4.4"
+val micrometerOtelBridgeVersion = "1.8.0"
+val micrometerPrometheusVersion = "1.18.0"
+val httpClientVersion = "5.6.6"
+val httpCoreVersion = "5.5.1"
 val kafkaAppender = "0.2.0-RC2"
-val lz4JavaVersion = "1.12.1"
-val bouncycastleVersion = "1.86"
-val postgresJdbcVersion = "42.7.14"
+val lz4JavaVersion = "1.16.0"
+val bouncycastleVersion = "1.87"
+val postgresJdbcVersion = "42.7.15"
 val podamVersion = "8.0.2.RELEASE"
-val temporalVersion = "1.40.0"
-val protobufJavaVersion = "4.36.2"
-val grpcBomVersion = "1.85.1"
+val temporalVersion = "1.42.0"
+val protobufJavaVersion = "4.37.0"
+val grpcBomVersion = "1.86.0"
 val guavaVersion = "33.8.0-jre"
-val otelVersion = "1.67.0"
+val otelVersion = "1.69.0"
 val openCsvVersion = "5.12.0"
 val commonsBeanUtilsVersion = "1.11.0"
-val commonsLang3Version = "3.21.0"
+val commonsLang3Version = "3.22.0"
 
 // CVE Security dependencies
 val jackson2DatabindVersion = "2.22.3"
