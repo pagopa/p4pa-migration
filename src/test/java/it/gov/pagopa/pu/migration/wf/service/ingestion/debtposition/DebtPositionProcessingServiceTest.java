@@ -207,6 +207,24 @@ class DebtPositionProcessingServiceTest {
     }
 
   @Test
+    void consumeRow_missingWriterPreservesIud() {
+      InstallmentIngestionFlowFileDTO dto = new InstallmentIngestionFlowFileDTO();
+      dto.setIud("IUD-9");
+      DebtPositionMigrationFileResult result = DebtPositionMigrationFileResult.builder().build();
+      List<DebtPositionErrorDTO> errors = new ArrayList<>();
+
+      assertFalse(service.consumeRow(9L, dto, result, errors, Uploads.builder().fileName("archive.zip").build()));
+      assertEquals(1, errors.size());
+      DebtPositionErrorDTO error = errors.getFirst();
+      assertNull(error.getFileName());
+      assertEquals(9L, error.getRowNumber());
+      assertEquals("CSV_WRITER_NULL", error.getErrorCode());
+      assertEquals("CsvWriter not initialized", error.getErrorMessage());
+      assertEquals("IUD-9", error.getIud());
+      assertNull(result.getNumCorrectlyProcessedRows());
+    }
+
+    @Test
   void consumeRow_writeFailurePreservesIud() throws Exception {
     InstallmentIngestionFlowFileDTO dto = new InstallmentIngestionFlowFileDTO();
     dto.setIud("IUD-8");
