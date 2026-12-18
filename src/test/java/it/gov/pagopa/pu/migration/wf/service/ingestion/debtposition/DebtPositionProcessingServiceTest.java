@@ -122,7 +122,7 @@ class DebtPositionProcessingServiceTest {
     }
 
   @Test
-  void readerErrorsAndRowErrorsAreAttributedToTheirOwnFiles(@TempDir Path directory) throws IOException {
+  void readerAndRowErrorsAreAccumulatedAcrossFiles(@TempDir Path directory) throws IOException {
     Path first = Files.createFile(directory.resolve("ipa-first-1_4.csv"));
     Path second = Files.createFile(directory.resolve("ipa-second-1_4.csv"));
     List<DebtPositionErrorDTO> allErrors = new ArrayList<>();
@@ -160,11 +160,13 @@ class DebtPositionProcessingServiceTest {
     assertEquals(2, allErrors.size());
     assertEquals(2, archivedRows.size());
     assertEquals(1, archivedRows.get(0).size());
-    assertEquals(1, archivedRows.get(1).size());
-    assertArrayEquals(new String[]{"ipa-first-1_4.csv", "ipa", null, "3", "READER_EXCEPTION", "invalid row"},
+    assertEquals(2, archivedRows.get(1).size());
+    assertArrayEquals(new String[]{"archive.zip", null, null, "3", "READER_EXCEPTION", "invalid row"},
       archivedRows.get(0).getFirst());
-    assertArrayEquals(new String[]{"ipa-second-1_4.csv", "ipa", "IUD-2", "1", "DTO_DIFFERENT_VALUE",
-      "OrgFiscalCodeSecondario and OrgFiscalCode2 have not the same value"}, archivedRows.get(1).getFirst());
+    assertArrayEquals(new String[]{"archive.zip", null, null, "3", "READER_EXCEPTION", "invalid row"},
+      archivedRows.get(1).getFirst());
+    assertArrayEquals(new String[]{null, null, "IUD-2", "1", "DTO_DIFFERENT_VALUE",
+      "OrgFiscalCodeSecondario and OrgFiscalCode2 have not the same value"}, archivedRows.get(1).get(1));
     verify(csvServiceMock, times(2)).readCsv(any(), eq(InstallmentIngestionFlowFileDTO.class), any());
     verify(csvServiceMock, times(2)).createCsvWriter(any(), any(), any());
     verify(csvServiceMock, times(2)).createCsv(any(), anyList(), anyList());

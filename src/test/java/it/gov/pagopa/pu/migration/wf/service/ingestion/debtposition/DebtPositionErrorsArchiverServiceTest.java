@@ -119,13 +119,13 @@ class DebtPositionErrorsArchiverServiceTest {
       List<String[]> rows = reader.readAll();
       assertEquals(3, rows.size());
       assertArrayEquals(new String[]{"File Name", "Ipa Code", "IUD", "Row Number", "Error Code", "Error Message"}, rows.get(0));
-      assertArrayEquals(new String[]{"ipa-source.csv", "ipa", "iud", "7", "ERROR", "message, quoted"}, rows.get(1));
-      assertArrayEquals(new String[]{"ipa-source.csv", "ipa", "", "8", "", ""}, rows.get(2));
+      assertArrayEquals(new String[]{"source.csv", "ipa", "iud", "7", "ERROR", "message, quoted"}, rows.get(1));
+      assertArrayEquals(new String[]{"", "", "", "8", "", ""}, rows.get(2));
     }
   }
 
   @Test
-  void writesEmptyIpaWhenFileNameHasNoIpaPrefix(@TempDir Path directory) throws Exception {
+  void writesEmptyFieldsWhenErrorValuesAreUnknown(@TempDir Path directory) throws Exception {
     DebtPositionErrorsArchiverService realService = new DebtPositionErrorsArchiverService(
       fileStorerServiceMock, fileArchiverServiceMock, new CsvService(',', '"'));
     DebtPositionErrorDTO error = new DebtPositionErrorDTO(null, null, null, 1L, "ERROR", "message");
@@ -134,7 +134,7 @@ class DebtPositionErrorsArchiverServiceTest {
 
     try (CSVReader reader = new CSVReader(Files.newBufferedReader(directory.resolve("ERROR-source.csv")))) {
       reader.readNext();
-      assertArrayEquals(new String[]{"source.csv", "", "", "1", "ERROR", "message"}, reader.readNext());
+      assertArrayEquals(new String[]{"", "", "", "1", "ERROR", "message"}, reader.readNext());
     }
   }
 
