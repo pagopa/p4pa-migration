@@ -4,6 +4,8 @@ import com.opencsv.bean.StatefulBeanToCsv;
 import com.opencsv.exceptions.CsvException;
 import it.gov.pagopa.pu.migration.model.Uploads;
 import it.gov.pagopa.pu.migration.service.file.CsvService;
+import it.gov.pagopa.pu.migration.service.file.FileArchiverService;
+import it.gov.pagopa.pu.migration.service.file.FileStorerService;
 import it.gov.pagopa.pu.migration.wf.dto.debtposition.DebtPositionErrorDTO;
 import it.gov.pagopa.pu.migration.wf.dto.debtposition.DebtPositionMigrationFileResult;
 import it.gov.pagopa.pu.migration.wf.dto.debtposition.InstallmentIngestionFlowFileDTO;
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -57,7 +60,7 @@ class DebtPositionProcessingServiceTest {
   @Test
   void processDebtPositionFileReturnsResultFromCsvService() throws Exception {
     Path tempDir = Files.createTempDirectory("debtposition-test-dir-");
-    Path file = Files.createTempFile(tempDir, "debtposition-test-1_4", ".csv");
+    Path file = Files.createFile(tempDir.resolve("debtposition-test-1_4.csv"));
     try {
       List<InstallmentIngestionFlowFileDTO> dtos = new ArrayList<>();
       InstallmentIngestionFlowFileDTO validDto = new InstallmentIngestionFlowFileDTO();
@@ -94,8 +97,8 @@ class DebtPositionProcessingServiceTest {
 
 
   @Test
-  void readAndParseRows_handlesNullErrorList() throws IOException {
-        Path file = Files.createTempFile("debtposition-test-1_4", ".csv");
+  void readAndParseRows_handlesNullErrorList(@TempDir Path tempDir) throws IOException {
+        Path file = Files.createFile(tempDir.resolve("debtposition-test-1_4.csv"));
         try {
             List<InstallmentIngestionFlowFileDTO> dtos = new ArrayList<>();
             InstallmentIngestionFlowFileDTO validDto = new InstallmentIngestionFlowFileDTO();
@@ -119,31 +122,52 @@ class DebtPositionProcessingServiceTest {
     }
 
   @Test
-  void readAndParseRows_populatesErrorListOnCsvException() throws IOException {
-    Path file = Files.createTempFile("debtposition-test-1_4", ".csv");
-    try {
-      List<DebtPositionErrorDTO> errorList = new ArrayList<>();
-      List<CsvException> csvExceptions = List.of(new CsvException("csv error 1"), new CsvException("csv error 2"));
-      Iterator<InstallmentIngestionFlowFileDTO> mockIterator = mock(Iterator.class);
-      when(mockIterator.hasNext()).thenReturn(false);
-      when(csvServiceMock.readCsv(eq(file), eq(InstallmentIngestionFlowFileDTO.class), any())).then(invocation -> {
-        BiFunction<Iterator<InstallmentIngestionFlowFileDTO>, List<CsvException>, Object> callback = invocation.getArgument(2);
-        callback.apply(mockIterator, csvExceptions);
-        csvExceptions.forEach(ex -> errorList.add(new DebtPositionErrorDTO()));
-        return null;
-      });
-      when(csvServiceMock.createCsvWriter(any(), any(), any())).thenReturn(mock(StatefulBeanToCsv.class));
-      DebtPositionMigrationFileResult result = service.processDebtPositionFile(file, mock(Uploads.class), errorList);
-      assertNotNull(result);
-      assertThat(errorList).isNotEmpty();
-      assertThat(errorList).hasSameSizeAs(csvExceptions);
-      verify(csvServiceMock).readCsv(eq(file), eq(InstallmentIngestionFlowFileDTO.class), any());
-      verify(csvServiceMock).createCsvWriter(any(), any(), any());
-    } finally {
-      Files.deleteIfExists(file);
-      Path parsed = file.getParent().resolve(file.getFileName().toString().replaceFirst("\\.[^.]+$", "-parsed.csv"));
-      Files.deleteIfExists(parsed);
-    }
+  void readerErrorsAndRowErrorsAreAttributedToTheirOwnFiles(@TempDir Path directory) throws IOException {
+    Path first = Files.createFile(directory.resolve("ipa-first-1_4.csv"));
+    Path second = Files.createFile(directory.resolve("ipa-second-1_4.csv"));
+    List<DebtPositionErrorDTO> allErrors = new ArrayList<>();
+    List<List<String[]>> archivedRows = new ArrayList<>();
+    CsvException exception = new CsvException("invalid row");
+    exception.setLineNumber(3L);
+    InstallmentIngestionFlowFileDTO invalidRow = new InstallmentIngestionFlowFileDTO();
+    invalidRow.setIud("IUD-2");
+    invalidRow.setOrgFiscalCodeSecondario("one");
+    invalidRow.setOrgFiscalCode2("two");
+
+    when(csvServiceMock.createCsvWriter(any(), any(), any())).thenReturn(mock(StatefulBeanToCsv.class));
+    when(csvServiceMock.readCsv(any(), eq(InstallmentIngestionFlowFileDTO.class), any())).thenAnswer(invocation -> {
+      Path file = invocation.getArgument(0);
+      BiFunction<Iterator<InstallmentIngestionFlowFileDTO>, List<CsvException>, Object> callback = invocation.getArgument(2);
+      return file.equals(first)
+        ? callback.apply(List.<InstallmentIngestionFlowFileDTO>of().iterator(), List.of(exception))
+        : callback.apply(List.of(invalidRow).iterator(), List.of());
+    });
+    DebtPositionErrorsArchiverService archiver = new DebtPositionErrorsArchiverService(
+      mock(FileStorerService.class), mock(FileArchiverService.class), csvServiceMock);
+    service = new DebtPositionProcessingService(archiver, csvServiceMock, archiver);
+    doAnswer(invocation -> {
+      List<String[]> rows = invocation.getArgument(2);
+      archivedRows.add(List.copyOf(rows));
+      return null;
+    }).when(csvServiceMock).createCsv(any(), anyList(), anyList());
+
+    Uploads upload = Uploads.builder().fileName("archive.zip").build();
+    DebtPositionMigrationFileResult firstResult = service.processDebtPositionFile(first, upload, allErrors);
+    DebtPositionMigrationFileResult secondResult = service.processDebtPositionFile(second, upload, allErrors);
+
+    assertEquals(1, firstResult.getNumTotalRows());
+    assertEquals(1, secondResult.getNumTotalRows());
+    assertEquals(2, allErrors.size());
+    assertEquals(2, archivedRows.size());
+    assertEquals(1, archivedRows.get(0).size());
+    assertEquals(1, archivedRows.get(1).size());
+    assertArrayEquals(new String[]{"ipa-first-1_4.csv", "ipa", null, "3", "READER_EXCEPTION", "invalid row"},
+      archivedRows.get(0).getFirst());
+    assertArrayEquals(new String[]{"ipa-second-1_4.csv", "ipa", "IUD-2", "1", "DTO_DIFFERENT_VALUE",
+      "OrgFiscalCodeSecondario and OrgFiscalCode2 have not the same value"}, archivedRows.get(1).getFirst());
+    verify(csvServiceMock, times(2)).readCsv(any(), eq(InstallmentIngestionFlowFileDTO.class), any());
+    verify(csvServiceMock, times(2)).createCsvWriter(any(), any(), any());
+    verify(csvServiceMock, times(2)).createCsv(any(), anyList(), anyList());
   }
 
 
@@ -163,6 +187,7 @@ class DebtPositionProcessingServiceTest {
         InstallmentIngestionFlowFileDTO dto = new InstallmentIngestionFlowFileDTO();
         dto.setOrgFiscalCodeSecondario("CF2");
         dto.setOrgFiscalCode2("DIFFERENT_CF2");
+        dto.setIud("IUD-7");
         DebtPositionMigrationFileResult migrationFileResult = DebtPositionMigrationFileResult.builder().lastCsvWriter(mock(StatefulBeanToCsv.class)).build();
         List<DebtPositionErrorDTO> errorList = new ArrayList<>();
         Uploads uploads = mock(Uploads.class);
@@ -176,7 +201,22 @@ class DebtPositionProcessingServiceTest {
         assertEquals("DTO_DIFFERENT_VALUE", error.getErrorCode());
         assertEquals("OrgFiscalCodeSecondario and OrgFiscalCode2 have not the same value", error.getErrorMessage());
         assertEquals(lineNumber, error.getRowNumber());
+        assertEquals("IUD-7", error.getIud());
     }
+
+  @Test
+  void consumeRow_writeFailurePreservesIud() throws Exception {
+    InstallmentIngestionFlowFileDTO dto = new InstallmentIngestionFlowFileDTO();
+    dto.setIud("IUD-8");
+    StatefulBeanToCsv<InstallmentIngestionFlowFileDTO> writer = mock(StatefulBeanToCsv.class);
+    doThrow(new IllegalStateException("write failed")).when(writer).write(dto);
+    DebtPositionMigrationFileResult result = DebtPositionMigrationFileResult.builder().lastCsvWriter(writer).build();
+    List<DebtPositionErrorDTO> errors = new ArrayList<>();
+
+    assertFalse(service.consumeRow(8L, dto, result, errors, Uploads.builder().fileName("archive.zip").build()));
+    assertEquals("CSV_WRITE_ERROR", errors.getFirst().getErrorCode());
+    assertEquals("IUD-8", errors.getFirst().getIud());
+  }
 
   @Test
   void processDebtPositionFile_withFileNameNotMatchingRegex_shouldReturnErrorResult() throws Exception {

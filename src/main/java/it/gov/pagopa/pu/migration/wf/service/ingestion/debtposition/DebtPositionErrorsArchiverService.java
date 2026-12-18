@@ -23,6 +23,6 @@ public class DebtPositionErrorsArchiverService extends
   @Override
   protected List<String[]> getHeaders() {
     return Collections.singletonList(
-        new String[]{"File Name", "Ipa Code","IUPD", "Row Number", "Error Code", "Error Message"});
+        new String[]{"File Name", "Ipa Code","IUD", "Row Number", "Error Code", "Error Message"});
   }
 }
