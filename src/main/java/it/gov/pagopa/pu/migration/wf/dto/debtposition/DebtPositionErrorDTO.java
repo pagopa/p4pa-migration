@@ -13,20 +13,20 @@ import lombok.experimental.SuperBuilder;
 public class DebtPositionErrorDTO extends ErrorFileDTO {
 
   private String ipaCode;
-  private String iupd;
+  private String iud;
   private Long rowNumber;
 
-  public DebtPositionErrorDTO(String fileName, String ipaCode, String iupd, Long rowNumber, String errorCode, String errorMessage) {
+  public DebtPositionErrorDTO(String fileName, String ipaCode, String iud, Long rowNumber, String errorCode, String errorMessage) {
     super(fileName, errorCode, errorMessage);
     this.ipaCode = ipaCode;
-    this.iupd = iupd;
+    this.iud = iud;
     this.rowNumber = rowNumber;
   }
 
   @Override
   public String[] toCsvRow() {
     return new String[]{
-      getFileName(), ipaCode, rowNumber.toString(),
+      getFileName(), ipaCode, iud, rowNumber.toString(),
       getErrorCode(), getErrorMessage()
     };
   }
