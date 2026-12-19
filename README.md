@@ -92,7 +92,7 @@ See [application.yml](src/main/resources/application.yml) for each configurable 
 
 #### 🔁 Integrations
 
-##### 🗄️ Resources##### 🗄️ Resources
+##### 🗄️ Resources
 | ENV                                                 | DESCRIPTION                                                                   | DEFAULT                                                                                                                      |
 |-----------------------------------------------------|-------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
 | SHARED_FOLDER_ROOT                                  | Absolute path towards shared folder on file system                            | /shared                                                                                                                      |
@@ -167,16 +167,31 @@ See the following properties for poller sizes:
 * `spring.temporal.workers[*].capacity.workflow-task-pollers-configuration.poller-behavior-autoscaling`
 * `spring.temporal.workers[*].capacity.activity-task-pollers-configuration.poller-behavior-autoscaling`
 
-#### 💼 Business logic
+##### 🌀 KAFKA
+| ENV                                 | DESCRIPTION                                                        | DEFAULT  |
+|-------------------------------------|--------------------------------------------------------------------|----------|
+| KAFKA_BINDER_BROKER                 | Comma separated list of brokers to which the Kafka binder connects |          |
+| KAFKA_CONFIG_METADATA_CLUSTER_CHECK_ENABLED | To enable connectio metadata validation request toward broker      | false    |
+| KAFKA_CONFIG_SASL_MECHANISM         | SASL mechanism                                                     | PLAIN    |
+| KAFKA_CONFIG_SECURITY_PROTOCOL      | Security protocol                                                  | SASL_SSL |
 
-##### File
-| ENV                       | DESCRIPTION                               | DEFAULT  |
-|---------------------------|-------------------------------------------|----------|
-| CSV_SEPARATOR_CHAR        | CSV column separator                      | ;        |
-| CSV_QUOTE_CHAR            | CSV quote character                       | "        |
-| ZIP_MAX_ENTRIES           | Maximum allowed number of zip entries     | 1000     |
-| ZIP_MAX_UNCOMPRESSED_SIZE | Maximum uncompressed size of zipped files | 52428800 |
-| ZIP_MAX_COMPRESSION_RATIO | Maximum compression ratio of zipped files | 100      |
+###### 📤 KAFKA PRODUCERS
+| ENV                                   | DESCRIPTION                                       | DEFAULT |
+|---------------------------------------|---------------------------------------------------|---------|
+| KAFKA_AUDIT_TOPIC                     | Topic where to publish audit event                |         |
+| KAFKA_AUDIT_PRODUCER_SASL_JAAS_CONFIG | JAAS Config string used to perform authentication |         |
+| KAFKA_AUDIT_RETRIES                   | Max retries                                       | 180000  |
+| KAFKA_AUDIT_REQUEST_TIMEOUT_MS        | Request timeout (milliseconds)                    | 60000   |
+
+#### 💼 Business logic
+| ENV                         | DESCRIPTION                                                                | DEFAULT  |
+|-----------------------------|----------------------------------------------------------------------------|----------|
+| ENABLE_KAFKA_AUDIT_APPENDER | If true, it will send audit data towards kafka topic ($KAFKA_AUDIT_TOPIC). | true     |
+| CSV_SEPARATOR_CHAR          | CSV column separator                                                       | ;        |
+| CSV_QUOTE_CHAR              | CSV quote character                                                        | "        |
+| ZIP_MAX_ENTRIES             | Maximum allowed number of zip entries                                      | 1000     |
+| ZIP_MAX_UNCOMPRESSED_SIZE   | Maximum uncompressed size of zipped files                                  | 52428800 |
+| ZIP_MAX_COMPRESSION_RATIO   | Maximum compression ratio of zipped files                                  | 100      |
 
 #### 🔑 keys
 | ENV                    | DESCRIPTION                                               | DEFAULT |
