@@ -8,8 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.mockito.Mockito.when;
-
 @ExtendWith(MockitoExtension.class)
 class ProcessExecutionsApiHolderTest extends BaseApiHolderTest {
 
@@ -34,7 +32,7 @@ class ProcessExecutionsApiHolderTest extends BaseApiHolderTest {
       accessToken -> {
         apisHolder.getIngestionFlowFileControllerApi(accessToken)
           .createIngestionFlowFile(new IngestionFlowFileRequestDTO());
-        return voidMock;
+        return null;
       });
   }
 
@@ -43,7 +41,7 @@ class ProcessExecutionsApiHolderTest extends BaseApiHolderTest {
     assertClientErrorTranscodedWithoutRetry(accessToken -> {
         apisHolder.getIngestionFlowFileControllerApi(accessToken)
           .createIngestionFlowFile(new IngestionFlowFileRequestDTO());
-        return voidMock;
+        return null;
       }
     );
   }
@@ -54,7 +52,7 @@ class ProcessExecutionsApiHolderTest extends BaseApiHolderTest {
       accessToken -> {
         apisHolder.getIngestionFlowFileControllerApi(accessToken)
           .createIngestionFlowFile(new IngestionFlowFileRequestDTO());
-        return voidMock;
+        return null;
       },
       apisHolder::unload);
   }

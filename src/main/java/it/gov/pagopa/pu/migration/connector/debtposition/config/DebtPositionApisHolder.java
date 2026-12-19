@@ -24,15 +24,12 @@ public class DebtPositionApisHolder {
             RestClient.Builder restClientBuilder,
             JsonMapper jsonMapper
     ) {
-        RestTemplate restTemplate = restTemplateBuilder.build();
-        ApiClient apiClient = new ApiClient(restTemplate);
-        apiClient.setBasePath(clientConfig.getBaseUrl());
-        apiClient.setBearerToken(authContextHolder::get);
-        apiClient.setMaxAttemptsForRetry(Math.max(1, clientConfig.getMaxAttempts()));
-        apiClient.setWaitTimeMillis(clientConfig.getWaitTimeMillis());
-        restTemplate.setErrorHandler(new HttpClientErrorJsonBodyHandler<>(jsonMapper, "DEBT-POSITIONS", clientConfig.isPrintBodyWhenError(),
+        RestClient restClient = clientConfig.buildRestClient(restClientBuilder, new HttpClientErrorJsonBodyHandler<>(jsonMapper, "DEBT-POSITIONS",
           DebtPositionErrorDTO.class, DebtPositionErrorDTOMapper::map)
         );
+        ApiClient apiClient = new ApiClient(restClient);
+        apiClient.setBasePath(clientConfig.getBaseUrl());
+        apiClient.setBearerToken(authContextHolder::get);
 
         this.debtPositionTypeOrgEntityApi = new DebtPositionTypeOrgEntityControllerApi(apiClient);
         this.debtPositionTypeOrgSearchControllerApi = new DebtPositionTypeOrgSearchControllerApi(apiClient);
