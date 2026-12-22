@@ -1,6 +1,5 @@
 package it.gov.pagopa.pu.migration.exception.common;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import it.gov.pagopa.pu.migration.config.json.JsonConfig;
 import it.gov.pagopa.pu.migration.dto.generated.ErrorFieldDTO;
 import it.gov.pagopa.pu.migration.exception.ControllerExceptionHandler;
@@ -16,7 +15,6 @@ import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.hc.client5.http.HttpHostConnectException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authorization.AuthorizationDeniedException;
@@ -45,6 +44,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.server.ServerErrorException;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
+import tools.jackson.databind.ObjectMapper;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -77,7 +77,6 @@ public abstract class CommonExceptionHandlerTest {
   protected RequestMappingHandlerAdapter requestMappingHandlerAdapterSpy;
 
   @RestController
-  @Slf4j
   protected static class TestController {
     @PostMapping(value = "/test", produces = MediaType.APPLICATION_JSON_VALUE)
     public String testEndpoint(@RequestParam(DATA) String data, @Valid @RequestBody TestRequestBody body) {
@@ -348,7 +347,7 @@ public abstract class CommonExceptionHandlerTest {
 
   @Test
   void handleHttpClientErrorTooManyRequestsException() throws Exception {
-    doThrow(HttpClientErrorException.create(HttpStatus.TOO_MANY_REQUESTS, "TooManyRequests", null, null, null))
+    doThrow(HttpClientErrorException.create(HttpStatus.TOO_MANY_REQUESTS, "TooManyRequests", HttpHeaders.EMPTY, null, null))
       .when(requestMappingHandlerAdapterSpy).handle(any(), any(), any());
 
     performRequest(DATA, MediaType.APPLICATION_JSON)
