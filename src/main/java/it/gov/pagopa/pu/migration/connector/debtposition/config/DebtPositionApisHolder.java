@@ -1,21 +1,18 @@
 package it.gov.pagopa.pu.migration.connector.debtposition.config;
 
-import it.gov.pagopa.pu.debtposition.client.generated.DebtPositionTypeOrgApi;
-import it.gov.pagopa.pu.debtposition.client.generated.DebtPositionTypeOrgEntityControllerApi;
-import it.gov.pagopa.pu.debtposition.client.generated.DebtPositionTypeOrgSearchControllerApi;
-import it.gov.pagopa.pu.debtposition.generated.ApiClient;
-import it.gov.pagopa.pu.debtposition.generated.BaseApi;
-import it.gov.pagopa.pu.migration.config.rest.RestTemplateConfig;
+import it.gov.pagopa.pu.debtpositions.client.generated.DebtPositionTypeOrgEntityControllerApi;
+import it.gov.pagopa.pu.debtpositions.client.generated.DebtPositionTypeOrgSearchControllerApi;
+import it.gov.pagopa.pu.debtpositions.dto.generated.DebtPositionErrorDTO;
+import it.gov.pagopa.pu.debtpositions.generated.ApiClient;
+import it.gov.pagopa.pu.migration.config.rest.HttpClientErrorJsonBodyHandler;
+import it.gov.pagopa.pu.migration.connector.debtposition.mapper.DebtPositionErrorDTOMapper;
 import jakarta.annotation.PreDestroy;
-import org.springframework.boot.restclient.RestTemplateBuilder;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.json.JsonMapper;
 
-@Lazy
 @Service
 public class DebtPositionApisHolder {
-    private final DebtPositionTypeOrgApi debtPositionTypeOrgApi;
     private final DebtPositionTypeOrgEntityControllerApi debtPositionTypeOrgEntityApi;
     private final DebtPositionTypeOrgSearchControllerApi debtPositionTypeOrgSearchControllerApi;
 
@@ -24,19 +21,16 @@ public class DebtPositionApisHolder {
 
     public DebtPositionApisHolder(
             DebtPositionApiClientConfig clientConfig,
-            RestTemplateBuilder restTemplateBuilder
+            RestClient.Builder restClientBuilder,
+            JsonMapper jsonMapper
     ) {
-        RestTemplate restTemplate = restTemplateBuilder.build();
-        ApiClient apiClient = new ApiClient(restTemplate);
+        RestClient restClient = clientConfig.buildRestClient(restClientBuilder, new HttpClientErrorJsonBodyHandler<>(jsonMapper, "DEBT-POSITIONS",
+          DebtPositionErrorDTO.class, DebtPositionErrorDTOMapper::map)
+        );
+        ApiClient apiClient = new ApiClient(restClient);
         apiClient.setBasePath(clientConfig.getBaseUrl());
         apiClient.setBearerToken(authContextHolder::get);
-        apiClient.setMaxAttemptsForRetry(Math.max(1, clientConfig.getMaxAttempts()));
-        apiClient.setWaitTimeMillis(clientConfig.getWaitTimeMillis());
-        if (clientConfig.isPrintBodyWhenError()) {
-            restTemplate.setErrorHandler(RestTemplateConfig.bodyPrinterWhenError("DEBT-POSITIONS"));
-        }
 
-        this.debtPositionTypeOrgApi = new DebtPositionTypeOrgApi(apiClient);
         this.debtPositionTypeOrgEntityApi = new DebtPositionTypeOrgEntityControllerApi(apiClient);
         this.debtPositionTypeOrgSearchControllerApi = new DebtPositionTypeOrgSearchControllerApi(apiClient);
     }
@@ -44,11 +38,6 @@ public class DebtPositionApisHolder {
     @PreDestroy
     public void unload() {
         authContextHolder.remove();
-    }
-
-
-    public DebtPositionTypeOrgApi getDebtPositionTypeOrgApi(String accessToken) {
-        return getApi(accessToken, debtPositionTypeOrgApi);
     }
 
     public DebtPositionTypeOrgEntityControllerApi getDebtPositionTypeOrgEntityApi(String accessToken) {
@@ -59,7 +48,7 @@ public class DebtPositionApisHolder {
         return getApi(accessToken,  debtPositionTypeOrgSearchControllerApi);
     }
 
-    private <T extends BaseApi> T getApi(String accessToken, T api) {
+    private <T> T getApi(String accessToken, T api) {
         authContextHolder.set(accessToken);
         return api;
     }

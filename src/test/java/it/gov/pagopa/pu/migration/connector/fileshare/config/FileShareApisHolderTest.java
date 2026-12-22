@@ -2,51 +2,55 @@ package it.gov.pagopa.pu.migration.connector.fileshare.config;
 
 import it.gov.pagopa.pu.fileshare.dto.generated.FileOrigin;
 import it.gov.pagopa.pu.fileshare.dto.generated.IngestionFlowFileType;
+import it.gov.pagopa.pu.migration.config.json.JsonConfig;
 import it.gov.pagopa.pu.migration.connector.BaseApiHolderTest;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.boot.restclient.RestTemplateBuilder;
-import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.Resource;
-import org.springframework.web.util.DefaultUriBuilderFactory;
+
+import static org.mockito.Mockito.mock;
 
 @ExtendWith(MockitoExtension.class)
 class FileShareApisHolderTest extends BaseApiHolderTest {
-    @Mock
-    private RestTemplateBuilder restTemplateBuilderMock;
 
-    private FileShareApisHolder apisHolder;
+  private FileShareApisHolder apisHolder;
+  private FileShareApiClientConfig apiClientConfig;
 
-    @BeforeEach
-    void setUp() {
-        Mockito.when(restTemplateBuilderMock.build()).thenReturn(restTemplateMock);
-        Mockito.when(restTemplateMock.getUriTemplateHandler()).thenReturn(new DefaultUriBuilderFactory());
-        FileShareApiClientConfig clientConfig = FileShareApiClientConfig.builder()
-          .baseUrl("http://example.com")
-          .build();
-        apisHolder = new FileShareApisHolder(clientConfig, restTemplateBuilderMock);
-    }
+  @BeforeEach
+  void setUp() {
+    apiClientConfig = FileShareApiClientConfig.builder()
+      .baseUrl("http://example.com")
+      .maxAttempts(3)
+      .printBodyWhenError(true)
+      .build();
+    apisHolder = new FileShareApisHolder(apiClientConfig, restClientBuilder, new JsonConfig().objectMapperJackson3());
 
-    @AfterEach
-    void verifyNoMoreInteractions() {
-        Mockito.verifyNoMoreInteractions(
-                restTemplateBuilderMock,
-                restTemplateMock
-        );
-    }
+    verifyApplicationNameConfiguration(apisHolder.getIngestionFlowFileApi(null));
+  }
 
-    @Test
-    void whenGetIngestionFlowFileApiThenAuthenticationShouldBeSetInThreadSafeMode() throws InterruptedException {
-        assertAuthenticationShouldBeSetInThreadSafeMode(
-                accessToken -> apisHolder.getIngestionFlowFileApi(accessToken)
-                        .uploadIngestionFlowFile(1L, IngestionFlowFileType.PAYMENTS_REPORTING, FileOrigin.PORTAL, "FILENAME", null, Mockito.mock(Resource.class), null),
-                new ParameterizedTypeReference<>() {},
-                apisHolder::unload);
-    }
+  @Test
+  void testRetryConfiguration() {
+    assertRetry(apiClientConfig,
+      accessToken -> apisHolder.getIngestionFlowFileApi(accessToken)
+        .uploadIngestionFlowFile(1L, IngestionFlowFileType.PAYMENTS_REPORTING, FileOrigin.PORTAL, "FILENAME", null, mock(Resource.class), null)
+    );
+  }
+
+  @Test
+  void testClientErrorHandling() {
+    assertClientErrorTranscodedWithoutRetry(accessToken -> apisHolder.getIngestionFlowFileApi(accessToken)
+        .uploadIngestionFlowFile(1L, IngestionFlowFileType.PAYMENTS_REPORTING, FileOrigin.PORTAL, "FILENAME", null, mock(Resource.class), null)
+    );
+  }
+
+  @Test
+  void whenGetIngestionFlowFileApiThenAuthenticationShouldBeSetInThreadSafeMode() throws InterruptedException {
+    assertAuthenticationShouldBeSetInThreadSafeMode(
+      accessToken -> apisHolder.getIngestionFlowFileApi(accessToken)
+        .uploadIngestionFlowFile(1L, IngestionFlowFileType.PAYMENTS_REPORTING, FileOrigin.PORTAL, "FILENAME", null, mock(Resource.class), null),
+      apisHolder::unload);
+  }
 
 }

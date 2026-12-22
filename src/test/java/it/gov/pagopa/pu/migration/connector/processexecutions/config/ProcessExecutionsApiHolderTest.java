@@ -1,41 +1,48 @@
 package it.gov.pagopa.pu.migration.connector.processexecutions.config;
 
+import it.gov.pagopa.pu.migration.config.json.JsonConfig;
 import it.gov.pagopa.pu.migration.connector.BaseApiHolderTest;
-import it.gov.pagopa.pu.p4paprocessexecutions.dto.generated.IngestionFlowFileRequestDTO;
-import org.junit.jupiter.api.AfterEach;
+import it.gov.pagopa.pu.processexecutions.dto.generated.IngestionFlowFileRequestDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.boot.restclient.RestTemplateBuilder;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.web.util.DefaultUriBuilderFactory;
 
 @ExtendWith(MockitoExtension.class)
 class ProcessExecutionsApiHolderTest extends BaseApiHolderTest {
 
-  @Mock
-  private RestTemplateBuilder restTemplateBuilderMock;
-
-  private ProcessExecutionsApisHolder processExecutionsApisHolder;
+  private ProcessExecutionsApisHolder apisHolder;
+  private ProcessExecutionsApiClientConfig apiClientConfig;
 
   @BeforeEach
   void setUp() {
-    Mockito.when(restTemplateBuilderMock.build()).thenReturn(restTemplateMock);
-    Mockito.when(restTemplateMock.getUriTemplateHandler()).thenReturn(new DefaultUriBuilderFactory());
-    ProcessExecutionsApiClientConfig clientConfig = ProcessExecutionsApiClientConfig.builder()
+    apiClientConfig = ProcessExecutionsApiClientConfig.builder()
       .baseUrl("http://example.com")
+      .maxAttempts(3)
+      .printBodyWhenError(true)
       .build();
-    processExecutionsApisHolder = new ProcessExecutionsApisHolder(clientConfig, restTemplateBuilderMock);
+    apisHolder = new ProcessExecutionsApisHolder(apiClientConfig, restClientBuilder, new JsonConfig().objectMapperJackson3());
+
+    verifyApplicationNameConfiguration(apisHolder.getIngestionFlowFileControllerApi(null));
   }
 
-  @AfterEach
-  void verifyNoMoreInteractions() {
-    Mockito.verifyNoMoreInteractions(
-      restTemplateBuilderMock,
-      restTemplateMock
+  @Test
+  void testRetryConfiguration() {
+    assertRetry(apiClientConfig,
+      accessToken -> {
+        apisHolder.getIngestionFlowFileControllerApi(accessToken)
+          .createIngestionFlowFile(new IngestionFlowFileRequestDTO());
+        return null;
+      });
+  }
+
+  @Test
+  void testClientErrorHandling() {
+    assertClientErrorTranscodedWithoutRetry(accessToken -> {
+        apisHolder.getIngestionFlowFileControllerApi(accessToken)
+          .createIngestionFlowFile(new IngestionFlowFileRequestDTO());
+        return null;
+      }
     );
   }
 
@@ -43,22 +50,20 @@ class ProcessExecutionsApiHolderTest extends BaseApiHolderTest {
   void whenGetIngestionFlowFileControllerApiThenAuthenticationShouldBeSetInThreadSafeMode() throws InterruptedException {
     assertAuthenticationShouldBeSetInThreadSafeMode(
       accessToken -> {
-        processExecutionsApisHolder.getIngestionFlowFileControllerApi(accessToken)
+        apisHolder.getIngestionFlowFileControllerApi(accessToken)
           .createIngestionFlowFile(new IngestionFlowFileRequestDTO());
-        return voidMock;
+        return null;
       },
-      new ParameterizedTypeReference<>() {},
-      processExecutionsApisHolder::unload);
+      apisHolder::unload);
   }
 
   @Test
   void whenGetIngestionFlowFileEntityControllerApiThenAuthenticationShouldBeSetInThreadSafeMode() throws InterruptedException {
     assertAuthenticationShouldBeSetInThreadSafeMode(
       accessToken ->
-        processExecutionsApisHolder.getIngestionFlowFileEntityControllerApi(accessToken)
+        apisHolder.getIngestionFlowFileEntityControllerApi(accessToken)
           .crudGetIngestionflowfile("123"),
-      new ParameterizedTypeReference<>() {},
-      processExecutionsApisHolder::unload);
+      apisHolder::unload);
   }
 
 }

@@ -1,7 +1,6 @@
 package it.gov.pagopa.pu.migration.wf.service.ingestion.debtposition;
 
 import com.opencsv.bean.StatefulBeanToCsv;
-import com.opencsv.exceptions.CsvException;
 import it.gov.pagopa.pu.migration.model.Uploads;
 import it.gov.pagopa.pu.migration.service.file.CsvService;
 import it.gov.pagopa.pu.migration.wf.dto.debtposition.DebtPositionErrorDTO;
@@ -10,7 +9,6 @@ import it.gov.pagopa.pu.migration.wf.dto.debtposition.InstallmentIngestionFlowFi
 import it.gov.pagopa.pu.migration.wf.service.ingestion.ErrorArchiverService;
 import it.gov.pagopa.pu.migration.wf.service.ingestion.MigrationProcessingService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.Writer;
@@ -20,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
-@Lazy
 @Slf4j
 public class DebtPositionProcessingService extends MigrationProcessingService<InstallmentIngestionFlowFileDTO, DebtPositionMigrationFileResult, DebtPositionErrorDTO> {
 
@@ -45,6 +42,7 @@ public class DebtPositionProcessingService extends MigrationProcessingService<In
 
     if(dto.getOrgFiscalCodeSecondario()!= null && dto.getOrgFiscalCode2()!= null && !(dto.getOrgFiscalCodeSecondario().equals(dto.getOrgFiscalCode2()))){
       DebtPositionErrorDTO error = buildErrorDto(null, lineNumber, "DTO_DIFFERENT_VALUE", "OrgFiscalCodeSecondario and OrgFiscalCode2 have not the same value");
+      error.setIud(dto.getIud());
       errorList.add(error);
       log.error("OrgFiscalCodeSecondario and OrgFiscalCode2 have not the same value at row {}", lineNumber);
       return false;
@@ -53,6 +51,7 @@ public class DebtPositionProcessingService extends MigrationProcessingService<In
     InstallmentIngestionFlowFileRequiredFieldsValidator.setDefaultValues(dto);
     if (migrationFileResult.getLastCsvWriter() == null) {
       DebtPositionErrorDTO error = buildErrorDto(null, lineNumber, "CSV_WRITER_NULL", "CsvWriter not initialized");
+      error.setIud(dto.getIud());
       errorList.add(error);
       log.error("CsvWriter not initialized at row {}", lineNumber);
       return false;
@@ -63,6 +62,7 @@ public class DebtPositionProcessingService extends MigrationProcessingService<In
       migrationFileResult.setNumCorrectlyProcessedRows(migrationFileResult.getNumCorrectlyProcessedRows() + 1);
     } catch (Exception e) {
       DebtPositionErrorDTO error = buildErrorDto(fileName, lineNumber, "CSV_WRITE_ERROR", e.getMessage());
+      error.setIud(dto.getIud());
       errorList.add(error);
       log.error("Error writing row {} in file {}: {}", lineNumber, fileName, e.getMessage(), e);
       return false;
@@ -105,7 +105,7 @@ public class DebtPositionProcessingService extends MigrationProcessingService<In
                                                                 List<DebtPositionErrorDTO> errorList) {
     Path workingDirectory = file.getParent();
     String fileName = file.getFileName().toString();
-    String fileNameRenamed = fileName.replaceFirst("-\\d+_\\d+\\.csv$", "-migration_2_0.csv");
+    String fileNameRenamed = fileName.replaceFirst("-\\d+_\\d+\\.csv$", "-migration-2_0.csv");
     if(fileNameRenamed.equals(fileName) || fileNameRenamed.contains(" ")){
       String errorMsg = "Incorrect file name format, expected pattern '<fileName>-<numberVersion>_<numberVersion>.csv' not found. Found" + fileName;
       log.error(errorMsg);
@@ -114,7 +114,6 @@ public class DebtPositionProcessingService extends MigrationProcessingService<In
     }
     Path csvFilePath = workingDirectory.resolve(fileNameRenamed);
 
-    List<CsvException> readerException = new ArrayList<>();
     try (Writer writer = Files.newBufferedWriter(csvFilePath)) {
       StatefulBeanToCsv<InstallmentIngestionFlowFileDTO> csvWriter = csvService.createCsvWriter(
         InstallmentIngestionFlowFileDTO.class,
@@ -130,7 +129,7 @@ public class DebtPositionProcessingService extends MigrationProcessingService<In
         (iterator, exceptions) -> {
           process(
             iterator,
-            readerException,
+            exceptions,
             migrationFileResult,
             uploads,
             errorList,
